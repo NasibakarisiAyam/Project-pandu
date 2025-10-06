@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image Classifier - Real-time</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            margin-top: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            justify-content: center;
+        }
+
+        .camera-section {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #video-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 20px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        #video {
+            width: 100%;
+            display: block;
+            background: #000;
+            transform: scaleX(-1); /* Mirror effect like a real camera */
+        }
+
+        .results-section {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(to right, #3498db, #2980b9);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button#switch-camera {
+            background: linear-gradient(to right, #e74c3c, #c0392b);
+        }
+
+        button:disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .results {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            flex-grow: 1;
+        }
+
+        .results h2 {
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 1.8rem;
+        }
+
+        #prediction-list {
+            list-style-type: none;
+        }
+
+        .prediction-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .prediction-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .prediction-name {
+            font-weight: bold;
+        }
+
+        .prediction-confidence {
+            font-weight: bold;
+            color: #f1c40f;
+        }
+
+        .top-prediction {
+            background: rgba(46, 204, 113, 0.3);
+            border-left: 5px solid #2ecc71;
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 5px solid #3498db;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status {
+            text-align: center;
+            margin: 15px 0;
+            font-size: 1.1rem;
+            min-height: 30px;
+        }
+
+        footer {
+            margin-top: 30px;
+            text-align: center;
+            opacity: 0.8;
+            font-size: 0.9rem;
+        }
+
+        .prediction-bar {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .confidence-level {
+            height: 100%;
+            background: linear-gradient(to right, #3498db, #2ecc71);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            button {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
+            
+            .main-content {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Image Classifier</h1>
+            <p class="subtitle">Klasifikasi gambar real-time seperti filter Instagram</p>
+        </header>
+
+        <div class="main-content">
+            <div class="camera-section">
+                <div id="video-container">
+                    <video id="video" autoplay playsinline></video>
+                </div>
+                
+                <div class="controls">
+                    <button id="start-camera">Mulai Kamera</button>
+                    <button id="switch-camera" disabled>Ganti Kamera</button>
+                </div>
+                
+                <div class="status" id="status">Klik "Mulai Kamera" untuk memulai</div>
+                
+                <div class="loader" id="loader">
+                    <div class="spinner"></div>
+                    <p>Memuat model AI...</p>
+                </div>
+            </div>
+
+            <div class="results-section">
+                <div class="results">
+                    <h2>Hasil Prediksi</h2>
+                    <ul id="prediction-list">
+                        <li class="prediction-item">
+                            <div>
+                                <span class="prediction-name">Arahkan kamera ke objek</span>
+                                <div class="prediction-bar">
+                                    <div class="confidence-level" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <span class="prediction-confidence">0%</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>Dibuat dengan Teachable Machine | Model: mE1y8TcKV</p>
+    </footer>
+
+    <!-- Load TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <script>
+        // Deklarasi variabel global
+        let model, maxPredictions;
+        let currentFacingMode = "user"; // "user" untuk depan, "environment" untuk belakang
+        let isPredicting = false;
+        let animationId;
+
+        // URL model dari Teachable Machine
+        const URL = "https://teachablemachine.withgoogle.com/models/mE1y8TcKV/";
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        // Elemen DOM
+        const video = document.getElementById("video");
+        const startCameraButton = document.getElementById("start-camera");
+        const switchCameraButton = document.getElementById("switch-camera");
+        const statusDiv = document.getElementById("status");
+        const loader = document.getElementById("loader");
+        const predictionList = document.getElementById("prediction-list");
+
+        // Fungsi untuk memuat model
+        async function loadModel() {
+            statusDiv.textContent = "Memuat model AI...";
+            loader.style.display = "block";
+            
+            try {
+                // Load model menggunakan API Teachable Machine
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+                statusDiv.textContent = "Model AI berhasil dimuat!";
+                
+                // Update UI
+                loader.style.display = "none";
+                
+                console.log("Model loaded successfully");
+                console.log("Classes:", model.getClassLabels());
+            } catch (error) {
+                console.error("Error loading model:", error);
+                statusDiv.textContent = "Gagal memuat model AI. Periksa konsol untuk detail.";
+                loader.style.display = "none";
+                
+                // Fallback: Gunakan model dummy untuk demonstrasi
+                createDummyModel();
+            }
+        }
+
+        // Fungsi fallback jika model tidak dapat dimuat
+        function createDummyModel() {
+            console.log("Menggunakan model dummy untuk demonstrasi");
+            statusDiv.textContent = "Menggunakan model demo (model asli tidak dapat diakses)";
+            
+            // Buat model dummy dengan beberapa kelas
+            model = {
+                getTotalClasses: () => 3,
+                getClassLabels: () => ["Orang", "Hewan", "Benda"],
+                predict: async (img) => {
+                    // Simulasi prediksi acak
+                    return [
+                        { className: "Orang", probability: Math.random() * 0.5 + 0.3 },
+                        { className: "Hewan", probability: Math.random() * 0.3 },
+                        { className: "Benda", probability: Math.random() * 0.2 }
+                    ];
+                }
+            };
+            maxPredictions = 3;
+            loader.style.display = "none";
+        }
+
+        // Fungsi untuk memulai kamera
+        async function initWebcam() {
+            statusDiv.textContent = "Mengakses kamera...";
+            
+            try {
+                // Dapatkan stream video dengan facingMode yang sesuai
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: currentFacingMode,
+                        width: { ideal: 500 },
+                        height: { ideal: 500 }
+                    } 
+                });
+                
+                video.srcObject = stream;
+                
+                // Tunggu hingga video siap
+                video.addEventListener('loadeddata', () => {
+                    statusDiv.textContent = "Kamera siap! Prediksi berjalan otomatis.";
+                    switchCameraButton.disabled = false;
+                    
+                    // Mulai prediksi otomatis
+                    if (model && !isPredicting) {
+                        isPredicting = true;
+                        startPrediction();
+                    }
+                }, { once: true });
+                
+            } catch (error) {
+                console.error("Error accessing camera:", error);
+                statusDiv.textContent = "Gagal mengakses kamera. Pastikan Anda memberikan izin akses kamera.";
+                
+                // Fallback: Gunakan gambar placeholder untuk demonstrasi
+                useImagePlaceholder();
+            }
+        }
+
+        // Fallback jika kamera tidak dapat diakses
+        function useImagePlaceholder() {
+            statusDiv.textContent = "Menggunakan gambar demo (kamera tidak dapat diakses)";
+            video.style.background = "linear-gradient(45deg, #ff9a9e, #fad0c4)";
+            video.style.display = "flex";
+            video.style.alignItems = "center";
+            video.style.justifyContent = "center";
+            video.innerHTML = "<div style='text-align:center;'><h3>Demo Mode</h3><p>Arahkan mouse ke area ini</p></div>";
+            
+            switchCameraButton.disabled = false;
+            
+            // Mulai prediksi dengan data dummy
+            if (model && !isPredicting) {
+                isPredicting = true;
+                startPrediction();
+            }
+        }
+
+        // Fungsi untuk mengganti kamera
+        async function switchCamera() {
+            // Hentikan prediksi sementara
+            if (isPredicting) {
+                cancelAnimationFrame(animationId);
+                isPredicting = false;
+            }
+            
+            // Hentikan stream yang sedang berjalan
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            
+            // Ganti mode kamera
+            currentFacingMode = currentFacingMode === "user" ? "environment" : "user";
+            
+            // Mulai ulang kamera dengan mode baru
+            await initWebcam();
+            
+            statusDiv.textContent = `Kamera diganti ke ${currentFacingMode === "user" ? "depan" : "belakang"}`;
+        }
+
+        // Fungsi untuk memulai prediksi real-time
+        function startPrediction() {
+            if (!model) {
+                statusDiv.textContent = "Model belum dimuat. Tunggu sebentar...";
+                return;
+            }
+            
+            isPredicting = true;
+            
+            // Fungsi loop prediksi
+            async function predictionLoop() {
+                if (!isPredicting) return;
+                
+                await predict();
+                animationId = requestAnimationFrame(predictionLoop);
+            }
+            
+            // Mulai loop prediksi
+            predictionLoop();
+        }
+
+        // Fungsi untuk melakukan prediksi
+        async function predict() {
+            try {
+                // Prediksi gambar dari video
+                const predictions = await model.predict(video);
+                
+                // Kosongkan daftar prediksi
+                predictionList.innerHTML = '';
+                
+                // Urutkan prediksi berdasarkan confidence (tertinggi ke terendah)
+                predictions.sort((a, b) => b.probability - a.probability);
+                
+                // Tampilkan hasil prediksi
+                for (let i = 0; i < Math.min(maxPredictions, 5); i++) {
+                    const classPrediction = predictions[i];
+                    const confidence = classPrediction.probability * 100;
+                    
+                    // Buat elemen untuk setiap prediksi
+                    const predictionItem = document.createElement('li');
+                    predictionItem.className = i === 0 ? 'prediction-item top-prediction' : 'prediction-item';
+                    
+                    const predictionContent = document.createElement('div');
+                    
+                    const predictionName = document.createElement('span');
+                    predictionName.className = 'prediction-name';
+                    predictionName.textContent = classPrediction.className;
+                    
+                    const predictionBar = document.createElement('div');
+                    predictionBar.className = 'prediction-bar';
+                    
+                    const confidenceLevel = document.createElement('div');
+                    confidenceLevel.className = 'confidence-level';
+                    confidenceLevel.style.width = `${confidence}%`;
+                    
+                    predictionBar.appendChild(confidenceLevel);
+                    predictionContent.appendChild(predictionName);
+                    predictionContent.appendChild(predictionBar);
+                    
+                    const predictionConfidence = document.createElement('span');
+                    predictionConfidence.className = 'prediction-confidence';
+                    predictionConfidence.textContent = `${confidence.toFixed(1)}%`;
+                    
+                    predictionItem.appendChild(predictionContent);
+                    predictionItem.appendChild(predictionConfidence);
+                    predictionList.appendChild(predictionItem);
+                }
+            } catch (error) {
+                console.error("Error during prediction:", error);
+            }
+        }
+
+        // Event listeners
+        startCameraButton.addEventListener('click', () => {
+            initWebcam();
+            startCameraButton.disabled = true;
+        });
+
+        switchCameraButton.addEventListener('click', switchCamera);
+
+        // Muat model saat halaman dimuat
+        window.addEventListener('load', loadModel);
+    </script>
+</body>
+</html>
